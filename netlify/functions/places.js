@@ -108,10 +108,12 @@ exports.handler = async (event) => {
       const cached = cache.get(key);
       if (cached && cached.until > Date.now()) return json(200, cached.value);
       const elements = await nearby(lat, lon, category);
-      const enriched = await Promise.all(elements.slice(0, 35).map(async item => ({
-        ...item,
-        photo: item.tags.image || item.tags.wikimedia_commons_url || await commonsPhoto(item.tags.name || item.tags.brand || "")
-      })));
+      const enriched = await Promise.all(elements.slice(0, 35).map(async (item, index) => {
+        const commons = item.tags.wikimedia_commons;
+        const commonsUrl = commons ? "https://commons.wikimedia.org/wiki/Special:FilePath/" + encodeURIComponent(commons.replace(/^File:/i, "")) : null;
+        const photo = item.tags.image || (index < 12 ? await commonsPhoto(item.tags.name || item.tags.brand || "") : null) || commonsUrl;
+        return { ...item, photo };
+      }));
       const value = { places: enriched };
       cache.set(key, { until: Date.now() + TTL, value });
       return json(200, value);
